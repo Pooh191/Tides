@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="th" class="h-full">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จำลองน้ำขึ้นน้ำลง - Tidal Simulation</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&amp;display=swap"
+        rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <script src="/_sdk/element_sdk.js"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+            font-family: 'Prompt', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body,
+        .app-wrapper {
+            height: 100%;
+            width: 100%;
+        }
+
+        .app-wrapper {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #0f0f23 100%);
+            overflow-y: auto;
+        }
+
+        .main-container {
+            min-height: 100%;
+            padding: 1.5rem;
+        }
+
+        .title-section {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .main-title {
+            color: #fff;
+            font-weight: 700;
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            text-shadow: 0 0 20px rgba(100, 200, 255, 0.5);
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: clamp(0.875rem, 2vw, 1rem);
+            font-weight: 300;
+        }
+
+        .canvas-container {
+            background: radial-gradient(ellipse at center, #0d1b2a 0%, #000814 100%);
+            border-radius: 20px;
+            padding: 1rem;
+            box-shadow:
+                0 0 40px rgba(0, 100, 200, 0.2),
+                inset 0 0 60px rgba(0, 50, 100, 0.1);
+            border: 1px solid rgba(100, 200, 255, 0.1);
+        }
+
+        #tidalCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+        }
+
+        .control-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .control-label {
+            color: #fff;
+            font-weight: 500;
+            font-size: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .moon-icon {
+            font-size: 1.25rem;
+        }
+
+        .slider-container {
+            position: relative;
+        }
+
+        .custom-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg,
+                    rgba(255, 200, 100, 0.3) 0%,
+                    rgba(100, 200, 255, 0.5) 50%,
+                    rgba(255, 200, 100, 0.3) 100%);
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #f5f5dc, #c9c9a8);
+            cursor: pointer;
+            box-shadow:
+                0 0 15px rgba(255, 255, 200, 0.6),
+                0 2px 10px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .custom-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            box-shadow:
+                0 0 25px rgba(255, 255, 200, 0.8),
+                0 2px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .custom-slider::-moz-range-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #f5f5dc, #c9c9a8);
+            cursor: pointer;
+            border: none;
+            box-shadow:
+                0 0 15px rgba(255, 255, 200, 0.6),
+                0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .degree-display {
+            text-align: center;
+            margin-top: 1rem;
+        }
+
+        .degree-value {
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, #64b5f6, #90caf9);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .degree-unit {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1rem;
+            margin-left: 0.25rem;
+        }
+
+        .tide-status {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-high {
+            background: rgba(100, 181, 246, 0.2);
+            color: #64b5f6;
+            border: 1px solid rgba(100, 181, 246, 0.3);
+        }
+
+        .status-low {
+            background: rgba(255, 183, 77, 0.2);
+            color: #ffb74d;
+            border: 1px solid rgba(255, 183, 77, 0.3);
+        }
+
+        .legend-section {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+        }
+
+        .legend-title {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            text-align: center;
+        }
+
+        .legend-items {
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.8rem;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .legend-sun {
+            background: radial-gradient(circle, #ffd54f, #ff8f00);
+            box-shadow: 0 0 8px rgba(255, 200, 0, 0.5);
+        }
+
+        .legend-earth {
+            background: radial-gradient(circle, #4fc3f7, #0277bd);
+        }
+
+        .legend-moon {
+            background: radial-gradient(circle, #e0e0e0, #9e9e9e);
+        }
+
+        .legend-tide {
+            background: rgba(100, 181, 246, 0.4);
+            border: 1px solid rgba(100, 181, 246, 0.6);
+        }
+
+        @media (max-width: 576px) {
+            .main-container {
+                padding: 1rem;
+            }
+
+            .control-panel {
+                padding: 1rem;
+            }
+
+            .tide-status {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+    <style>
+        @view-transition {
+            navigation: auto;
+        }
+
+        /* Full Screen & Touch Mods */
+        .slider-container,
+        .control-label {
+            display: none !important;
+        }
+
+        /* Layout Overrides for Full Screen */
+        .app-wrapper {
+            background: #000;
+            /* Let canvas handle bg */
+            overflow: hidden;
+            /* No scrollbars */
+        }
+
+        .main-container {
+            padding: 0 !important;
+            margin: 0 !important;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            display: block;
+            /* Reset flex */
+        }
+
+        /* Canvas Fullscreen */
+        .canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+            background: none;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            z-index: 1;
+            /* Lowest level */
+        }
+
+        #tidalCanvas {
+            width: 100% !important;
+            height: 100% !important;
+            border-radius: 0;
+            touch-action: none;
+        }
+
+        /* Floating UI Elements */
+        .title-section {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            text-align: left;
+            pointer-events: none;
+            /* Let clicks pass through */
+        }
+
+        .main-title {
+            font-size: clamp(1.2rem, 2.5vw, 2rem);
+            margin-bottom: 0.25rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .subtitle {
+            font-size: clamp(0.7rem, 1.5vw, 0.9rem);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+            opacity: 0.8;
+            max-width: 400px;
+        }
+
+        /* Degree Display (Top Right) */
+        .degree-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            margin: 0;
+            transform: none;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(8px);
+            padding: 8px 20px;
+            border-radius: 50px;
+            pointer-events: none;
+        }
+
+        /* Status (Bottom Center) */
+        .control-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            padding: 15px 25px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: auto;
+            /* Auto width */
+            margin: 0;
+            pointer-events: none;
+            /* Mostly display only */
+        }
+
+        .tide-status {
+            margin-top: 0;
+            flex-direction: row;
+            gap: 1.5rem;
+        }
+
+        .status-badge {
+            font-size: 0.9rem;
+            background: rgba(255, 255, 255, 0.05);
+            /* Unified dark theme look */
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Legend (Bottom Right) */
+        .legend-section {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+            padding: 10px;
+            margin: 0;
+            max-width: 200px;
+            pointer-events: none;
+        }
+
+        .legend-title {
+            font-size: 0.75rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .legend-items {
+            flex-direction: column;
+            gap: 0.5rem;
+            align-items: flex-start;
+        }
+
+        .legend-item {
+            font-size: 0.7rem;
+        }
+
+        /* Hide Boostrap Grid Helpers that might interfere */
+        .row,
+        .col-12,
+        .col-lg-10,
+        .col-xl-8 {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            max-width: none;
+            flex: none;
+        }
+
+        @media (max-width: 768px) {
+            .title-section {
+                left: 50%;
+                transform: translateX(-50%);
+                text-align: center;
+                width: 90%;
+            }
+
+            .legend-section {
+                display: none;
+                /* Hide legend on small mobile to save space */
+            }
+
+            .degree-display {
+                top: 80px;
+                /* Below title */
+                right: 50%;
+                transform: translateX(50%);
+            }
+
+            .control-panel {
+                bottom: 20px;
+                width: 90%;
+                padding: 10px;
+            }
+
+            .tide-status {
+                gap: 0.5rem;
+            }
+
+            .status-badge {
+                padding: 0.25rem 0.75rem;
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+    <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+    <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+</head>
+
+<body class="h-full">
+    <div class="app-wrapper">
+        <div class="main-container">
+            <div class="container-fluid px-0"><!-- Title Section -->
+                <div class="title-section">
+                    <h1 class="main-title" id="mainTitle">จำลองน้ำขึ้นน้ำลง</h1>
+                    <p class="subtitle">Tidal Simulation - เรียนรู้ปรากฏการณ์น้ำขึ้นน้ำลงจากแรงดึงดูดของดวงจันทร์</p>
+                </div>
+                <!-- Degree Display (Moved here for better absolute positioning) -->
+                <div class="degree-display"><span class="degree-value" id="degreeValue">0</span> <span
+                        class="degree-unit">องศา</span>
+                </div>
+                <!-- Canvas Section -->
+                <div class="row justify-content-center">
+                    <div class="col-12 col-lg-10 col-xl-8">
+                        <div class="canvas-container">
+                            <canvas id="tidalCanvas"></canvas>
+                        </div><!-- Control Panel -->
+                        <div class="control-panel"><label class="control-label"> <span class="moon-icon">🌙</span> <span
+                                    id="sliderLabel">ตำแหน่งดวงจันทร์</span> </label>
+                            <div class="slider-container"><input type="range" class="custom-slider" id="moonSlider"
+                                    min="0" max="360" value="0">
+                            </div>
+                            <div class="tide-status">
+                                <div class="status-badge status-high"><span></span> <span
+                                        id="highTideLabel">น้ำขึ้น</span> <span id="highTidePosition">: 0° และ
+                                        180°</span>
+                                </div>
+                                <div class="status-badge status-low"><span></span> <span id="lowTideLabel">น้ำลง</span>
+                                    <span id="lowTidePosition">: 90° และ 270°</span>
+                                </div>
+                            </div>
+                        </div><!-- Legend -->
+                        <div class="legend-section">
+                            <div class="legend-title">
+                                คำอธิบายสัญลักษณ์
+                            </div>
+                            <div class="legend-items">
+                                <div class="legend-item">
+                                    <div class="legend-dot legend-sun"></div><span id="legendSun">ดวงอาทิตย์</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot legend-earth"></div><span id="legendEarth">โลก</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot legend-moon"></div><span id="legendMoon">ดวงจันทร์</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot legend-tide"></div><span>ระดับน้ำ (Tidal Bulge)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Default configuration
+        const defaultConfig = {
+            title_text: 'จำลองน้ำขึ้นน้ำลง',
+            sun_label: 'ดวงอาทิตย์',
+            earth_label: 'โลก',
+            moon_label: 'ดวงจันทร์',
+            primary_color: '#64b5f6',
+            secondary_color: '#0a0a1a',
+            text_color: '#ffffff',
+            accent_color: '#ffd54f',
+            surface_color: '#1a1a2e'
+        };
+
+        let config = { ...defaultConfig };
+
+        // Canvas setup
+        const canvas = document.getElementById('tidalCanvas');
+        const ctx = canvas.getContext('2d');
+        const slider = document.getElementById('moonSlider');
+        const degreeValue = document.getElementById('degreeValue');
+
+        let moonAngle = 0;
+        let stars = []; // Store star positions
+
+        // Set canvas size
+        function resizeCanvas() {
+            // Use full window size
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+
+            // Handle High DPI
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+
+            canvas.style.width = width + 'px';
+            canvas.style.height = height + 'px';
+
+            ctx.scale(dpr, dpr);
+            generateStars(); // Generate stars once on resize
+            draw();
+        }
+
+        // Draw stars background
+        // Draw stars background
+        // Generate static stars
+        function generateStars() {
+            stars = [];
+            const dpr = window.devicePixelRatio || 1;
+            const width = canvas.width / dpr;
+            const height = canvas.height / dpr;
+            const starCount = 300;
+
+            for (let i = 0; i < starCount; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 1.5 + 0.5,
+                    opacity: Math.random() * 0.5 + 0.3
+                });
+            }
+        }
+
+        // Draw cached stars
+        function drawStars() {
+            stars.forEach(star => {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
+                ctx.fill();
+            });
+        }
+
+        // Draw sun
+        function drawSun(x, y, radius) {
+            // Glow effect
+            const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.5);
+            gradient.addColorStop(0, 'rgba(255, 200, 0, 0.4)');
+            gradient.addColorStop(0.5, 'rgba(255, 150, 0, 0.1)');
+            gradient.addColorStop(1, 'rgba(255, 100, 0, 0)');
+
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Sun body
+            const sunGradient = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, 0, x, y, radius);
+            sunGradient.addColorStop(0, '#fff5cc');
+            sunGradient.addColorStop(0.3, '#ffd54f');
+            sunGradient.addColorStop(0.7, '#ff8f00');
+            sunGradient.addColorStop(1, '#e65100');
+
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = sunGradient;
+            ctx.fill();
+
+            // Sun rays
+            ctx.strokeStyle = 'rgba(255, 200, 0, 0.3)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const innerR = radius * 1.2;
+                const outerR = radius * 1.6;
+                ctx.beginPath();
+                ctx.moveTo(x + Math.cos(angle) * innerR, y + Math.sin(angle) * innerR);
+                ctx.lineTo(x + Math.cos(angle) * outerR, y + Math.sin(angle) * outerR);
+                ctx.stroke();
+            }
+        }
+
+        // Draw Earth
+        function drawEarth(x, y, radius) {
+            // Atmosphere glow
+            const atmosphereGradient = ctx.createRadialGradient(x, y, radius * 0.8, x, y, radius * 1.3);
+            atmosphereGradient.addColorStop(0, 'rgba(100, 181, 246, 0)');
+            atmosphereGradient.addColorStop(0.7, 'rgba(100, 181, 246, 0.2)');
+            atmosphereGradient.addColorStop(1, 'rgba(100, 181, 246, 0)');
+
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 1.3, 0, Math.PI * 2);
+            ctx.fillStyle = atmosphereGradient;
+            ctx.fill();
+
+            // Earth body
+            const earthGradient = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, 0, x, y, radius);
+            earthGradient.addColorStop(0, '#81d4fa');
+            earthGradient.addColorStop(0.4, '#4fc3f7');
+            earthGradient.addColorStop(0.7, '#0288d1');
+            earthGradient.addColorStop(1, '#01579b');
+
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = earthGradient;
+            ctx.fill();
+
+            // Add some land masses
+            ctx.fillStyle = 'rgba(76, 175, 80, 0.6)';
+
+            // Continent 1
+            ctx.beginPath();
+            ctx.ellipse(x - radius * 0.2, y - radius * 0.1, radius * 0.3, radius * 0.2, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Continent 2
+            ctx.beginPath();
+            ctx.ellipse(x + radius * 0.3, y + radius * 0.2, radius * 0.25, radius * 0.15, -0.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Draw tidal bulge
+        function drawTidalBulge(earthX, earthY, earthRadius, moonAngle) {
+            const bulgeAngle = moonAngle * Math.PI / 180;
+
+            // Calculate bulge dimensions
+            const normalRadius = earthRadius * 1.25;
+            const bulgeRadius = earthRadius * 1.55;
+
+            ctx.save();
+            ctx.translate(earthX, earthY);
+            ctx.rotate(bulgeAngle);
+
+            // Draw the tidal bulge as an ellipse
+            const gradient = ctx.createRadialGradient(0, 0, earthRadius, 0, 0, bulgeRadius);
+            gradient.addColorStop(0, 'rgba(100, 181, 246, 0.1)');
+            gradient.addColorStop(0.5, 'rgba(100, 181, 246, 0.3)');
+            gradient.addColorStop(0.8, 'rgba(100, 181, 246, 0.2)');
+            gradient.addColorStop(1, 'rgba(100, 181, 246, 0)');
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, bulgeRadius, normalRadius, 0, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Draw bulge outline
+            ctx.beginPath();
+            ctx.ellipse(0, 0, bulgeRadius, normalRadius, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(100, 181, 246, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw arrows indicating high tide
+            const arrowLength = 15;
+            const arrowHeadLength = 6;
+
+            // Right arrow (toward moon side)
+            drawArrow(bulgeRadius + 5, 0, bulgeRadius + 5 + arrowLength, 0, 'rgba(100, 181, 246, 0.8)');
+
+            // Left arrow (opposite side)
+            drawArrow(-bulgeRadius - 5, 0, -bulgeRadius - 5 - arrowLength, 0, 'rgba(100, 181, 246, 0.8)');
+
+            ctx.restore();
+        }
+
+        // Draw arrow helper
+        function drawArrow(fromX, fromY, toX, toY, color) {
+            const headLength = 8;
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headLength * Math.cos(angle - Math.PI / 6), toY - headLength * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - headLength * Math.cos(angle + Math.PI / 6), toY - headLength * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        // Draw Moon
+        function drawMoon(x, y, radius) {
+            // Moon glow
+            const glowGradient = ctx.createRadialGradient(x, y, 0, x, y, radius * 2);
+            glowGradient.addColorStop(0, 'rgba(255, 255, 200, 0.3)');
+            glowGradient.addColorStop(0.5, 'rgba(255, 255, 200, 0.1)');
+            glowGradient.addColorStop(1, 'rgba(255, 255, 200, 0)');
+
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 2, 0, Math.PI * 2);
+            ctx.fillStyle = glowGradient;
+            ctx.fill();
+
+            // Moon body
+            const moonGradient = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, 0, x, y, radius);
+            moonGradient.addColorStop(0, '#f5f5f5');
+            moonGradient.addColorStop(0.5, '#e0e0e0');
+            moonGradient.addColorStop(1, '#9e9e9e');
+
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = moonGradient;
+            ctx.fill();
+
+            // Craters
+            ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
+            ctx.beginPath();
+            ctx.arc(x - radius * 0.3, y - radius * 0.2, radius * 0.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(x + radius * 0.2, y + radius * 0.3, radius * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(x + radius * 0.35, y - radius * 0.25, radius * 0.08, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Draw orbit path
+        function drawOrbit(centerX, centerY, radius) {
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 10]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // Draw labels
+        function drawLabel(text, x, y, fontSize = 12) {
+            ctx.font = `500 ${fontSize}px 'Prompt', sans-serif`;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // Text shadow
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = 1;
+            ctx.shadowOffsetY = 1;
+
+            ctx.fillText(text, x, y);
+
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+        }
+
+        // Main draw function
+        function draw() {
+            // Visual width/height (what we draw into in logical pixels)
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+
+            // Clear canvas
+            ctx.clearRect(0, 0, width, height);
+
+            // Background
+            const bgGradient = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width);
+            bgGradient.addColorStop(0, '#0d1b2a');
+            bgGradient.addColorStop(1, '#000814');
+            ctx.fillStyle = bgGradient;
+            ctx.fillRect(0, 0, width, height);
+
+            // Draw stars
+            drawStars();
+
+            // Screen dependent scaling
+            const minDim = Math.min(width, height);
+
+            // Dimensions
+            const sunRadius = minDim * 0.08; // Slightly smaller sun for fullscreen balance
+            const earthRadius = minDim * 0.08;
+            const moonRadius = minDim * 0.03;
+            const orbitRadius = minDim * 0.22;
+
+            // Positions - Centered layout
+            // Sun on the left
+            const sunX = width * 0.15;
+            const sunY = height * 0.5;
+
+            // Earth in center-right
+            const earthX = width * 0.6;
+            const earthY = height * 0.5;
+
+            // Calculate moon position
+            const moonAngleRad = moonAngle * Math.PI / 180;
+            const moonX = earthX + orbitRadius * Math.cos(moonAngleRad);
+            const moonY = earthY + orbitRadius * Math.sin(moonAngleRad);
+
+            // Draw gravitational pull line from sun (subtle)
+            ctx.beginPath();
+            ctx.moveTo(sunX + sunRadius, sunY);
+            ctx.lineTo(earthX - earthRadius * 1.5, earthY);
+            ctx.strokeStyle = 'rgba(255, 200, 0, 0.1)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 10]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw sun
+            drawSun(sunX, sunY, sunRadius);
+            drawLabel(config.sun_label || defaultConfig.sun_label, sunX, sunY + sunRadius + 20, 11);
+
+            // Draw orbit
+            drawOrbit(earthX, earthY, orbitRadius);
+
+            // Draw tidal bulge (behind Earth)
+            drawTidalBulge(earthX, earthY, earthRadius, moonAngle);
+
+            // Draw Earth
+            drawEarth(earthX, earthY, earthRadius);
+            drawLabel(config.earth_label || defaultConfig.earth_label, earthX, earthY + earthRadius + 20, 11);
+
+            // Draw gravitational pull line from moon
+            const pullStartX = earthX + (moonX - earthX) * 0.3;
+            const pullStartY = earthY + (moonY - earthY) * 0.3;
+
+            ctx.beginPath();
+            ctx.moveTo(pullStartX, pullStartY);
+            ctx.lineTo(moonX - (moonX - earthX) * 0.2, moonY - (moonY - earthY) * 0.2);
+            ctx.strokeStyle = 'rgba(200, 200, 255, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw Moon
+            drawMoon(moonX, moonY, moonRadius);
+
+            // Moon label - position based on angle
+            let labelOffsetX = 0;
+            let labelOffsetY = moonRadius + 18;
+
+            if (moonAngle > 45 && moonAngle < 135) {
+                labelOffsetY = moonRadius + 18;
+            } else if (moonAngle > 225 && moonAngle < 315) {
+                labelOffsetY = -moonRadius - 12;
+            }
+
+            drawLabel(config.moon_label || defaultConfig.moon_label, moonX + labelOffsetX, moonY + labelOffsetY, 10);
+
+            // Update tide positions display
+            const highTide1 = Math.round(moonAngle) % 360;
+            const highTide2 = (Math.round(moonAngle) + 180) % 360;
+            const lowTide1 = (Math.round(moonAngle) + 90) % 360;
+            const lowTide2 = (Math.round(moonAngle) + 270) % 360;
+
+            document.getElementById('highTidePosition').textContent = `: ${highTide1}° และ ${highTide2}°`;
+            document.getElementById('lowTidePosition').textContent = `: ${lowTide1}° และ ${lowTide2}°`;
+        }
+
+        // Update moon position
+        function updateMoonPosition(value) {
+            moonAngle = parseInt(value);
+            degreeValue.textContent = moonAngle;
+            draw();
+        }
+
+        // Event listeners
+        slider.addEventListener('input', (e) => {
+            updateMoonPosition(e.target.value);
+        });
+
+        // Touch and Mouse Interaction for Canvas
+        let isDragging = false;
+
+        function handlePointerStart(e) {
+            isDragging = true;
+            handlePointerMove(e);
+        }
+
+        function handlePointerMove(e) {
+            if (!isDragging) return;
+            e.preventDefault(); // Prevent scrolling
+
+            const rect = canvas.getBoundingClientRect();
+            // Canvas is scaled by 2 internally, but client coordinates are DOM-based.
+            // We need coords relative to the visual canvas.
+
+            // Get clientX/Y properly for mouse or touch
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            // Earth position in visual coordinates (canvas.width is internal, style.width is visual)
+            // Logic in draw(): earthX = width * 0.55, earthY = height * 0.5
+            // Note: width/height in draw() are canvas.width/2
+
+            // So visually:
+            const visualWidth = canvas.clientWidth;
+            const visualHeight = canvas.clientHeight;
+
+            const earthX = visualWidth * 0.6;
+            const earthY = visualHeight * 0.5;
+
+            // Calculate angle
+            const deltaX = x - earthX;
+            const deltaY = y - earthY;
+
+            let angleRad = Math.atan2(deltaY, deltaX);
+            let angleDeg = angleRad * (180 / Math.PI);
+
+            // Normalize to 0-360
+            if (angleDeg < 0) {
+                angleDeg += 360;
+            }
+
+            // Round to integer
+            const newAngle = Math.round(angleDeg);
+
+            // Update
+            moonAngle = newAngle;
+
+            // Update UI elements
+            slider.value = moonAngle;
+            degreeValue.textContent = moonAngle;
+
+            draw();
+        }
+
+        function handlePointerEnd() {
+            isDragging = false;
+        }
+
+        // Add listeners to canvas
+        canvas.addEventListener('mousedown', handlePointerStart);
+        canvas.addEventListener('mousemove', handlePointerMove);
+        canvas.addEventListener('mouseup', handlePointerEnd);
+        canvas.addEventListener('mouseleave', handlePointerEnd);
+
+        canvas.addEventListener('touchstart', handlePointerStart, { passive: false });
+        canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+        canvas.addEventListener('touchend', handlePointerEnd);
+
+
+        // Handle resize
+        window.addEventListener('resize', resizeCanvas);
+
+        // Config change handler
+        async function onConfigChange(newConfig) {
+            config = { ...defaultConfig, ...newConfig };
+
+            // Update title
+            const mainTitle = document.getElementById('mainTitle');
+            mainTitle.textContent = '🌊 ' + (config.title_text || defaultConfig.title_text);
+
+            // Update legend labels
+            document.getElementById('legendSun').textContent = config.sun_label || defaultConfig.sun_label;
+            document.getElementById('legendEarth').textContent = config.earth_label || defaultConfig.earth_label;
+            document.getElementById('legendMoon').textContent = config.moon_label || defaultConfig.moon_label;
+
+            // Update colors
+            document.documentElement.style.setProperty('--primary-color', config.primary_color || defaultConfig.primary_color);
+
+            // Redraw canvas
+            draw();
+        }
+
+        // Map to capabilities
+        function mapToCapabilities(config) {
+            return {
+                recolorables: [
+                    {
+                        get: () => config.secondary_color || defaultConfig.secondary_color,
+                        set: (value) => {
+                            config.secondary_color = value;
+                            if (window.elementSdk) {
+                                window.elementSdk.setConfig({ secondary_color: value });
+                            }
+                        }
+                    },
+                    {
+                        get: () => config.surface_color || defaultConfig.surface_color,
+                        set: (value) => {
+                            config.surface_color = value;
+                            if (window.elementSdk) {
+                                window.elementSdk.setConfig({ surface_color: value });
+                            }
+                        }
+                    },
+                    {
+                        get: () => config.text_color || defaultConfig.text_color,
+                        set: (value) => {
+                            config.text_color = value;
+                            if (window.elementSdk) {
+                                window.elementSdk.setConfig({ text_color: value });
+                            }
+                        }
+                    },
+                    {
+                        get: () => config.primary_color || defaultConfig.primary_color,
+                        set: (value) => {
+                            config.primary_color = value;
+                            if (window.elementSdk) {
+                                window.elementSdk.setConfig({ primary_color: value });
+                            }
+                        }
+                    },
+                    {
+                        get: () => config.accent_color || defaultConfig.accent_color,
+                        set: (value) => {
+                            config.accent_color = value;
+                            if (window.elementSdk) {
+                                window.elementSdk.setConfig({ accent_color: value });
+                            }
+                        }
+                    }
+                ],
+                borderables: [],
+                fontEditable: undefined,
+                fontSizeable: undefined
+            };
+        }
+
+        // Map to edit panel values
+        function mapToEditPanelValues(config) {
+            return new Map([
+                ['title_text', config.title_text || defaultConfig.title_text],
+                ['sun_label', config.sun_label || defaultConfig.sun_label],
+                ['earth_label', config.earth_label || defaultConfig.earth_label],
+                ['moon_label', config.moon_label || defaultConfig.moon_label]
+            ]);
+        }
+
+        // Initialize
+        function init() {
+            resizeCanvas();
+
+            if (window.elementSdk) {
+                window.elementSdk.init({
+                    defaultConfig,
+                    onConfigChange,
+                    mapToCapabilities,
+                    mapToEditPanelValues
+                });
+            }
+        }
+
+        init();
+    </script>
+    <script>(function () { function c() { var b = a.contentDocument || a.contentWindow.document; if (b) { var d = b.createElement('script'); d.innerHTML = "window.__CF$cv$params={r:'9c59389a36467b41',t:'MTc2OTY5NDg2Mi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);"; b.getElementsByTagName('head')[0].appendChild(d) } } if (document.body) { var a = document.createElement('iframe'); a.height = 1; a.width = 1; a.style.position = 'absolute'; a.style.top = 0; a.style.left = 0; a.style.border = 'none'; a.style.visibility = 'hidden'; document.body.appendChild(a); if ('loading' !== document.readyState) c(); else if (window.addEventListener) document.addEventListener('DOMContentLoaded', c); else { var e = document.onreadystatechange || function () { }; document.onreadystatechange = function (b) { e(b); 'loading' !== document.readyState && (document.onreadystatechange = e, c()) } } } })();</script>
+</body>
+
+</html>

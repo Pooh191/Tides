@@ -482,8 +482,11 @@
                     <p class="subtitle">Tidal Simulation - เรียนรู้ปรากฏการณ์น้ำขึ้นน้ำลงจากแรงดึงดูดของดวงจันทร์</p>
                 </div>
                 <!-- Degree Display (Moved here for better absolute positioning) -->
-                <div class="degree-display"><span class="degree-value" id="degreeValue">0</span> <span
-                        class="degree-unit">องศา</span>
+                <div class="degree-display">
+                    <span class="degree-value" id="degreeValue">0</span> <span class="degree-unit">องศา</span>
+                    <div style="font-size: 0.8rem; color: rgba(255,255,255,0.7); margin-top: 4px;">
+                        (<span id="dayValue">ขึ้น 15 ค่ำ</span>)
+                    </div>
                 </div>
                 <!-- Canvas Section -->
                 <div class="row justify-content-center">
@@ -750,42 +753,345 @@
             ctx.fill();
         }
 
-        // Draw Moon
-        function drawMoon(x, y, radius) {
-            // Moon glow
-            const glowGradient = ctx.createRadialGradient(x, y, 0, x, y, radius * 2);
-            glowGradient.addColorStop(0, 'rgba(255, 255, 200, 0.3)');
-            glowGradient.addColorStop(0.5, 'rgba(255, 255, 200, 0.1)');
-            glowGradient.addColorStop(1, 'rgba(255, 255, 200, 0)');
+        // Draw Moon (Visual Phase from Earth perspective)
+        function drawMoon(x, y, radius, sunX, sunY, rotationAngle) {
+            // Calculate phase fraction (0 = New Moon, 1 = Full Moon)
+            // Sun direction from Earth
+            // Sun is at sunX, sunY. Earth is EarthX, EarthY.
+            // But we can just use the moon's angular position relative to the "Earth-Sun" line.
 
+            // Vector to Sun (from Earth, approx horizontal left)
+            // But let's be precise.
+            const earthX = canvas.width / (window.devicePixelRatio || 1) * 0.6;
+            const earthY = canvas.height / (window.devicePixelRatio || 1) * 0.5;
+
+            const dxSun = sunX - earthX;
+            const dySun = sunY - earthY;
+            const angleSun = Math.atan2(dySun, dxSun);
+
+            const dxMoon = x - earthX;
+            const dyMoon = y - earthY;
+            const angleMoon = Math.atan2(dyMoon, dxMoon);
+
+            // Angle difference
+            let theta = angleMoon - angleSun;
+            // Normalize
+            while (theta < 0) theta += Math.PI * 2;
+            while (theta >= Math.PI * 2) theta -= Math.PI * 2;
+
+            // Illumination fraction k (0..1)
+            // theta = 0 (New Moon) -> 0
+            // theta = PI (Full Moon) -> 1
+            // theta = 2PI (New Moon) -> 0
+            // Formula: (1 - cos(theta)) / 2
+            // Actually, let's simplify for visual drawing.
+            // We want to draw the shadow moving across the face.
+
+            // 1. Draw Full Face (Light background with craters)
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Clip to circle
             ctx.beginPath();
-            ctx.arc(x, y, radius * 2, 0, Math.PI * 2);
-            ctx.fillStyle = glowGradient;
-            ctx.fill();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.clip();
 
-            // Moon body
-            const moonGradient = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, 0, x, y, radius);
-            moonGradient.addColorStop(0, '#f5f5f5');
-            moonGradient.addColorStop(0.5, '#e0e0e0');
-            moonGradient.addColorStop(1, '#9e9e9e');
-
-            ctx.beginPath();
-            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            // Background (Light Moon Color)
+            const moonGradient = ctx.createRadialGradient(-radius * 0.2, -radius * 0.2, 0, 0, 0, radius);
+            moonGradient.addColorStop(0, '#ffffff');
+            moonGradient.addColorStop(1, '#cccccc');
             ctx.fillStyle = moonGradient;
             ctx.fill();
 
-            // Craters
-            ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
-            ctx.beginPath();
-            ctx.arc(x - radius * 0.3, y - radius * 0.2, radius * 0.15, 0, Math.PI * 2);
-            ctx.fill();
+            // Craters (Static face - Tidal locking means we always see this face)
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            const craters = [
+                { dx: -0.3, dy: -0.2, r: 0.15 },
+                { dx: 0.2, dy: 0.3, r: 0.12 },
+                { dx: 0.35, dy: -0.25, r: 0.08 },
+                { dx: -0.1, dy: 0.4, r: 0.05 },
+                { dx: -0.4, dy: 0.1, r: 0.07 }
+            ];
+            craters.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(radius * c.dx, radius * c.dy, radius * c.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalCompositeOperation = 'source-over';
+
+            // 2. Draw Shadow to create Phase
+            // We need to cover part of the moon with shadow color (#333333 usually, but let's match bg slightly or dark gray)
+            const shadowColor = 'rgba(20, 20, 30, 0.85)';
+            ctx.fillStyle = shadowColor;
+
+            // Determine phase direction:
+            // theta 0..PI: Waxing (Shadow on Left?) -> Wait, Sun is left.
+            // If Sun is Left. New Moon (Moon Left) -> Shadow covers all.
+            // Full Moon (Moon Right) -> Shadow covers none.
+
+            // Let's rely on standard phase rendering math
+            // Phase P from 0 to 1.
+            // P = 0.5 * (1 - Math.cos(theta));
+
+            // Easier geometric approach: 
+            // Draw a semi-circle of Shadow.
+            // Draw a semi-ellipse of Light or Shadow depending on phase.
+
+            // Let's normalize theta to 0..2PI relative to "Sun Direction"
+            // But here, we just want output representation.
+
+            // We need to rotate the mask so the terminator aligns with the sun direction.
+            // Visually, on our 2D diagram:
+            // The "Sun" is to the left.
+            // The Top-Down view has the lit side facing left.
+            // BUT the user wants "Seen from Earth" view pasted onto the moon position.
+            // So we assume the "Up" vector is North, and we draw the phase upright?
+            // Or do we rotate the phase to match the orbital tangent?
+            // Usually, diagrams showing phases show them upright or aligned to the radius.
+            // Let's keep it upright (North Up) for clarity, or rotate it slightly?
+            // "Upright" is easiest to read.
+
+            // Calculate phase type
+            // 0 = New, 0.5 = First Quarter, 1.0 = Full, 1.5 = Last Quarter
+            let phase = theta / (2 * Math.PI); // 0 to 1
+
+            // Adjust phase to match standard "Waxing/Waning" 
+            // 0 -> New
+            // 0.25 -> First Quarter (Right side lit)
+            // 0.5 -> Full
+            // 0.75 -> Last Quarter (Left side lit)
+
+            // Draw logic:
+            // Always draw a dark circle? No, we already drew bright.
+            // If phase < 0.5 (Waxing):
+            //   Draw Dark Semi-circle on Left.
+            //   Draw Dark Semi-ellipse on Right? No.
+
+            // Universal Phase Draw Routine:
+            // Rotate context so "Light" is to the Right (0 rad).
+            // Actually, let's just do math.
 
             ctx.beginPath();
-            ctx.arc(x + radius * 0.2, y + radius * 0.3, radius * 0.12, 0, Math.PI * 2);
-            ctx.fill();
+            if (phase < 0.25) {
+                // New -> Waxing Crescent
+                // Light is on Right Edge.
+                // Draw Full Dark.
+                // Clear Ellipse on Right?
+                // Proper way:
+                // Dark background.
+                // Light crescent on right.
+                // Outer arc right, Inner ellipse arc right.
+
+                // Let's simply draw the SHADOW.
+                // Shadow is on the LEFT.
+                // From 0 to 0.5 (Waxing): Shadow recedes from Right to Left.
+                // Wait, Waxing Crescent: Right sliver is lit. Shadow is heavy on left.
+
+            }
+
+            // Simplified Shadow Drawing for (0..1)
+            // We simulate the shadow moving left-to-right or right-to-left.
+            // Let's assume standard view: North up. East left? 
+            // Let's stick to: 0(New) -> 0.5(Full) -> 1(New)
+
+            let p = phase;
+
+            // Rotate to make the phase vertical
+            // The terminator should be vertical.
+            // So we draw relative to vertical axis.
+
+            if (p <= 0.5) {
+                // Waxing (New -> Full)
+                // Shadow is on the LEFT side, retreating.
+                // Lit is on RIGHT.
+                // Draw Shadow:
+                // Semi-circle (Left side) is Dark.
+                // Ellipse (Right side) changes from Dark (New) to Light (Full).
+
+                // Actually easier: Draw Shadow over Light Moon.
+                // Left Half: Always Shadow? No, at Full it's Light. Not quite.
+
+                // Let's use the standard "draw bright part" approach.
+                // Reset clip
+            }
+
+            // Algorithm from scratch for canvas:
+            // 1. Fill circle Black (Shadow)
+            // 2. Determine illuminated wedge.
+
+            // Clear previous fill
+            // Lets overwrite.
+
+            ctx.fillStyle = '#222';
+
+            // To make "Day 15 Full", we need full White.
+            // To make "New", full Dark.
+
+            // Let's use `theta`: angle from Sun. 0 = New Moon. PI = Full Moon.
+            // cos(theta): 1 (New) -> -1 (Full).
+            // x = radius * cos(theta). Terminator offset.
+
+            // Draw Dark Circle first? No, we want craters.
+            // Let's draw the SHADOW mask on top of the Craters.
 
             ctx.beginPath();
-            ctx.arc(x + radius * 0.35, y - radius * 0.25, radius * 0.08, 0, Math.PI * 2);
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            // We already have craters drawn. Now draw Shadow.
+
+            // Light source direction relative to "View".
+            // For "Waxing" (0..180), Light is on the RIGHT.
+            // For "Waning" (180..360), Light is on the LEFT.
+
+            const isWaxing = (theta < Math.PI);
+            const w = radius * Math.cos(theta); // -r to r
+
+            ctx.fillStyle = 'rgba(0,0,0,0.85)';
+            ctx.beginPath();
+
+            if (isWaxing) {
+                // Light Right, Shadow Left.
+                // Draw shadow on Left Half.
+                ctx.arc(0, 0, radius, Math.PI / 2, 3 * Math.PI / 2); // Left semi-circle
+                // Add/Subtract ellipse in center.
+                // If waxing crescent (theta small), w is close to r. Ellipse is fat dark.
+                // If waxing gibbous (theta large), w is close to -r. Ellipse is fat light.
+
+                // We need to shape the shadow edge.
+                // The edge is an ellipse with semi-axis |w|.
+                // Path: Top -> Ellipse arc -> Bottom -> Arc back?
+
+                // Better:
+                // 1. Draw Left Semi-Circle Shadow.
+                // 2. If Crescent (0 < theta < PI/2): Draw Right Semi-Ellipse Shadow.
+                // 3. If Gibbous (PI/2 < theta < PI): Erase Left Semi-Ellipse (conceptually) -> Draw Light Ellipse?
+
+                // Let's just draw the SHADOW shapes.
+                if (theta < Math.PI / 2) {
+                    // Waxing Crescent: Shadow is Left Semi + Right Ellipse
+                    ctx.ellipse(0, 0, Math.abs(w), radius, 0, 3 * Math.PI / 2, Math.PI / 2); // Right half ellipse
+                } else {
+                    // Waxing Gibbous: Shadow is Left Semi MINUS Left Ellipse
+                    // i.e. Shadow is a crescent on the left edge.
+                    // Draw Left Semi-circle
+                    // Cut out the Ellipse?
+                    // Hard with fill.
+
+                    // easier: Draw Light logic?
+                    // No, we want to preserve craters under shadow? No, craters under shadow are dark.
+                }
+            }
+
+            // RESTART LOGIC: SIMPLE MASKING
+            // Create path for the LIT part.
+            // Clip to it.
+            // Draw Craters/Light texture.
+            // Then draw Dark overlay inverse?
+
+            // Actually, simpler:
+            // 1. Draw Full Dark Circle.
+            // 2. Define path for LIT area.
+            // 3. Clip to LIT area.
+            // 4. Draw Light Moon + Craters.
+
+            ctx.restore(); // Undo previous setup
+            ctx.save();
+            ctx.translate(x, y);
+
+            // 1. Draw Full Dark Moon
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#222222';
+            ctx.fill();
+
+            // 2. Define Lit Path
+            ctx.beginPath();
+            // Start at top (0, -r)
+            // To bottom (0, r)
+
+            // Determine Width of terminator
+            // X offset = r * cos(theta)
+            // theta 0 (New) -> x=r (Light is 0 width? No)
+
+            // Let's use standard:
+            // Right semicircle is arc(0,0,r, -PI/2, PI/2)
+            // Left semicircle is arc(0,0,r, PI/2, 3PI/2)
+
+            // If Waxing (0 < theta < PI): Light is on RIGHT.
+            //    Base: Right Semicircle.
+            //    Plus/Minus: Ellipse (width w = r*cos(theta)).
+            //    If theta < PI/2 (Crescent): Light is Small. Right Semicircle MINUS Ellipse(w).
+            //       Wait, cos(0)=1. Ellipse is full width. Right Semi - Full? = 0?
+            //    If theta > PI/2 (Gibbous): Light is Big. Right Semicircle PLUS Left Ellipse(w).
+
+            // Let's calculate 'light_x':
+            const light_w = radius * Math.cos(theta);
+
+            if (theta <= Math.PI) {
+                // WAXING: Light on RIGHT
+                ctx.arc(0, 0, radius, -Math.PI / 2, Math.PI / 2); // Right semi-circle
+
+                // Ellipse edge
+                // Center (0,0), radius-x abs(light_w), radius-y radius.
+                // We need to trace the edge.
+                // If Waxing Crescent (light_w > 0): Cut out ellipse.
+                // If Waxing Gibbous (light_w < 0): Add ellipse.
+
+                if (light_w > 0) { // Crescent
+                    ctx.ellipse(0, 0, light_w, radius, 0, Math.PI / 2, -Math.PI / 2, true); // Counter-clockwise inner curve
+                } else { // Gibbous
+                    ctx.ellipse(0, 0, Math.abs(light_w), radius, 0, Math.PI / 2, -Math.PI / 2, false); // Clockwise outer bulge
+                }
+            } else {
+                // WANING: Light on LEFT
+                ctx.arc(0, 0, radius, Math.PI / 2, 3 * Math.PI / 2); // Left semi-circle
+
+                // light_w is negative for Waning Gibbous (PI < theta < 3PI/2) -> cos is negative
+                // light_w is positive for Waning Crescent (3PI/2 < theta < 2PI)
+
+                if (light_w < 0) { // Gibbous (on left)
+                    // large light. w is negative. abs(w) is width.
+                    // Add ellipse on right side.
+                    ctx.ellipse(0, 0, Math.abs(light_w), radius, 0, 3 * Math.PI / 2, Math.PI / 2, false);
+                } else { // Crescent (on left)
+                    // small light.
+                    // Cut out ellipse on left side.
+                    ctx.ellipse(0, 0, light_w, radius, 0, 3 * Math.PI / 2, Math.PI / 2, true);
+                }
+            }
+
+            ctx.closePath();
+
+            // 3. Fill and Detail Lit Area
+            ctx.save();
+            ctx.clip(); // Clip to the calculated logic
+
+            // Draw Light Face
+            const grad = ctx.createRadialGradient(-radius * 0.3, -radius * 0.3, 0, 0, 0, radius);
+            grad.addColorStop(0, '#fff');
+            grad.addColorStop(1, '#aaa');
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Draw Craters
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            craters.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(radius * c.dx, radius * c.dy, radius * c.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.restore(); // End clip
+            ctx.restore(); // End Moon transform
+
+            // Glow (always around whole moon)
+            const glowGradient = ctx.createRadialGradient(x, y, radius, x, y, radius * 2);
+            glowGradient.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+            glowGradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 2, 0, Math.PI * 2);
+            ctx.fillStyle = glowGradient;
             ctx.fill();
         }
 
@@ -898,8 +1204,8 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Draw Moon
-            drawMoon(moonX, moonY, moonRadius);
+            // Draw Moon with Phase and Rotation
+            drawMoon(moonX, moonY, moonRadius, sunX, sunY, moonAngleRad);
 
             // Moon label - position based on angle
             let labelOffsetX = 0;
@@ -921,6 +1227,40 @@
 
             document.getElementById('highTidePosition').textContent = `: ${highTide1}° และ ${highTide2}°`;
             document.getElementById('lowTidePosition').textContent = `: ${lowTide1}° และ ${lowTide2}°`;
+
+            // Calculate Thai Lunar Date (Approximate)
+            // 0 deg (Opposite sun) = Full Moon (ขึ้น 15 ค่ำ)
+            // 180 deg (Between sun) = New Moon (แรม 15 ค่ำ / ขึ้น 1 ค่ำ)
+
+            // Map 0-360 to Lunar Cycle
+            // 0 = Full Moon (Day 15)
+            // 180 = New Moon (Day 0/30)
+
+            // Adjust angle so 180 is 0 (New Moon starting point logic usually)
+            // But let's map to visual:
+            // Angle 0 (Right) -> Full Moon
+            // Angle 180 (Left) -> New Moon
+
+            let lunarDayText = "";
+
+            // Normalize angle to 0-360
+            let angle = moonAngle % 360;
+            if (angle < 0) angle += 360;
+
+            // Calculate approximate lunar day (0-29.5)
+            // Full Moon (15) at 0/360. New Moon (0) at 180.
+            // Let's shift so 180 is 0.
+            // (Angle + 180) % 360  --> 0 at 180, 180 at 0.
+            let phaseAngle = (angle + 180) % 360;
+            let lunarAge = (phaseAngle / 360) * 30; // 0 to 30 days
+
+            let dayInt = Math.round(lunarAge);
+            if (dayInt === 0 || dayInt === 30) lunarDayText = "แรม 15 ค่ำ (เดือนดับ)";
+            else if (dayInt < 15) lunarDayText = `ขึ้น ${dayInt} ค่ำ`;
+            else if (dayInt === 15) lunarDayText = "ขึ้น 15 ค่ำ (วันเพ็ญ)";
+            else lunarDayText = `แรม ${dayInt - 15} ค่ำ`;
+
+            document.getElementById('dayValue').textContent = lunarDayText;
         }
 
         // Update moon position

@@ -690,9 +690,16 @@
         function drawTidalBulge(earthX, earthY, earthRadius, moonAngle) {
             const bulgeAngle = moonAngle * Math.PI / 180;
 
-            // Calculate bulge dimensions
-            const normalRadius = earthRadius * 1.25;
-            const bulgeRadius = earthRadius * 1.55;
+            // Calculate alignment factor (0 to 1) for Spring vs Neap tides
+            // 1 = Aligned (Spring Tide) -> Oval
+            // 0 = Perpendicular (Neap Tide) -> Rounded
+            const alignmentFactor = Math.abs(Math.cos(bulgeAngle));
+
+            // Dynamic dimensions
+            // Spring (0/180/360): Normal 1.25, Bulge 1.55 (Oval like before)
+            // Neap (90/270): Normal 1.30, Bulge 1.35 (Rounded/Mon-Mon)
+            const normalRadius = earthRadius * (1.25 + 0.05 * (1 - alignmentFactor));
+            const bulgeRadius = earthRadius * (1.35 + 0.20 * alignmentFactor);
 
             ctx.save();
             ctx.translate(earthX, earthY);
